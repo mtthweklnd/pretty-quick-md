@@ -1,0 +1,32 @@
+{
+  "name": "pretty-quick",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fast desktop Markdown scratchpad powered by Prettier, CodeMirror 6, and live GFM/Mermaid/KaTeX preview.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node server/index.js",
+    "launch": "node scripts/launch.mjs",
+    "shortcut": "node scripts/create-shortcut.mjs",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.8.0",
+    "@codemirror/lang-markdown": "^6.3.2",
+    "@codemirror/language": "^6.11.0",
+    "@codemirror/language-data": "^6.5.1",
+    "@codemirror/state": "^6.5.2",
+    "@codemirror/view": "^6.36.5",
+    "@lezer/highlight": "^1.2.1",
+    "dompurify": "^3.2.5",
+    "highlight.js": "^11.11.1",
+    "katex": "^0.16.22",
+    "marked": "^15.0.11",
+    "mermaid": "^11.6.0",
+    "prettier": "^3.5.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.2"
+  }
+}
