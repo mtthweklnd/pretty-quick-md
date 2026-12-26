@@ -356,6 +356,34 @@
       </footer>
     </div>
 
+    <dialog id="mermaid-modal" class="mermaid-modal" aria-labelledby="mermaid-modal-title">
+      <div class="mermaid-modal-header">
+        <h2 id="mermaid-modal-title" class="mermaid-modal-title">Mermaid diagram</h2>
+        <div class="mermaid-modal-actions">
+          <button
+            id="mermaid-modal-fit"
+            type="button"
+            class="btn btn-ghost is-active"
+            aria-pressed="true"
+            title="Toggle fit to width or actual size"
+          >
+            Fit width
+          </button>
+          <button id="mermaid-modal-copy-svg" type="button" class="btn">Copy SVG</button>
+          <button id="mermaid-modal-copy-png" type="button" class="btn">Copy PNG</button>
+          <button
+            id="mermaid-modal-close"
+            type="button"
+            class="btn-dismiss"
+            aria-label="Close expanded diagram"
+          >
+            ×
+          </button>
+        </div>
+      </div>
+      <div id="mermaid-modal-body" class="mermaid-modal-body is-fit"></div>
+    </dialog>
+
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
     <script type="module" src="/app.js"></script>

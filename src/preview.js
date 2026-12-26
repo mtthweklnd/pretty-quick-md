@@ -275,7 +275,7 @@ export async function renderMarkdownPreview({
       if (currentSeq !== renderSeq) return;
       const safeSvg = DOMPurify.sanitize(svg, MERMAID_SVG_PURIFY_CONFIG);
 
-      node.innerHTML = `<div class="mermaid-canvas">${safeSvg}</div><details class="mermaid-source"><summary>View source</summary><pre><code class="language-mermaid">${escapeHtml(source)}</code></pre></details>`;
+      node.innerHTML = `<div class="mermaid-toolbar" role="group" aria-label="Diagram actions"><button type="button" class="mermaid-tool-btn" data-mermaid-action="copy-svg" title="Copy diagram as SVG">Copy SVG</button><button type="button" class="mermaid-tool-btn" data-mermaid-action="copy-png" title="Copy diagram as PNG">Copy PNG</button><button type="button" class="mermaid-tool-btn" data-mermaid-action="expand" title="Expand diagram">Expand</button></div><div class="mermaid-canvas">${safeSvg}</div><details class="mermaid-source"><summary>View source</summary><pre><code class="language-mermaid">${escapeHtml(source)}</code></pre></details>`;
 
       const svgEl = node.querySelector('svg');
       const roleDesc = svgEl?.getAttribute('aria-roledescription') || '';

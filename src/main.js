@@ -1,6 +1,8 @@
 import { createMarkdownEditor } from './editor.js';
 import { renderMarkdownPreview } from './preview.js';
 import { MERMAID_TEMPLATES } from './mermaid-templates.js';
+import { copyPngToClipboard, copySvgToClipboard } from './mermaid-export.js';
+import { getMermaidPalette } from './mermaid-theme.js';
 
 const STORAGE_KEYS = {
   theme: 'pq:theme',
@@ -35,6 +37,13 @@ const els = {
   statusStats: document.getElementById('status-stats'),
   statusMessage: document.getElementById('status-message'),
   toastContainer: document.getElementById('toast-container'),
+  mermaidModal: document.getElementById('mermaid-modal'),
+  mermaidModalTitle: document.getElementById('mermaid-modal-title'),
+  mermaidModalBody: document.getElementById('mermaid-modal-body'),
+  mermaidModalFit: document.getElementById('mermaid-modal-fit'),
+  mermaidModalCopySvg: document.getElementById('mermaid-modal-copy-svg'),
+  mermaidModalCopyPng: document.getElementById('mermaid-modal-copy-png'),
+  mermaidModalClose: document.getElementById('mermaid-modal-close'),
 };
 
 let currentConfig = {
@@ -396,6 +405,93 @@ function initMermaidPopover() {
   });
 }
 
+let lastMermaidModalTrigger = null;
+
+async function handleMermaidCopySvg(svgEl) {
+  try {
+    const result = await copySvgToClipboard(svgEl);
+    if (result.ok) {
+      setStatus('Copied diagram SVG');
+      showToast('Copied SVG', 'success');
+    } else {
+      showToast('Failed to copy SVG');
+    }
+  } catch (err) {
+    showToast(`Failed to copy SVG: ${err.message}`);
+  }
+}
+
+async function handleMermaidCopyPng(svgEl) {
+  try {
+    const palette = getMermaidPalette(getTheme());
+    const result = await copyPngToClipboard(svgEl, {
+      scale: 2,
+      background: palette.background,
+    });
+    if (result.method === 'clipboard') {
+      setStatus('Copied diagram PNG');
+      showToast('Copied PNG', 'success');
+    } else {
+      setStatus('Downloaded diagram PNG');
+      showToast('Downloaded PNG', 'success');
+    }
+  } catch (err) {
+    showToast(`Failed to export PNG: ${err.message}`);
+  }
+}
+
+function openMermaidModal(svgEl, title, triggerEl) {
+  lastMermaidModalTrigger = triggerEl || null;
+  els.mermaidModalTitle.textContent = title || 'Mermaid diagram';
+  els.mermaidModalBody.innerHTML = '';
+  const cloned = svgEl.cloneNode(true);
+  els.mermaidModalBody.appendChild(cloned);
+  els.mermaidModalBody.classList.add('is-fit');
+  els.mermaidModalFit.classList.add('is-active');
+  els.mermaidModalFit.setAttribute('aria-pressed', 'true');
+  els.mermaidModalFit.textContent = 'Fit width';
+  els.mermaidModal.showModal();
+}
+
+function initMermaidModal() {
+  if (!els.mermaidModal) return;
+
+  els.mermaidModalClose.addEventListener('click', () => {
+    els.mermaidModal.close();
+  });
+
+  els.mermaidModal.addEventListener('click', (e) => {
+    if (e.target === els.mermaidModal) {
+      els.mermaidModal.close();
+    }
+  });
+
+  els.mermaidModal.addEventListener('close', () => {
+    els.mermaidModalBody.innerHTML = '';
+    if (lastMermaidModalTrigger && document.contains(lastMermaidModalTrigger)) {
+      lastMermaidModalTrigger.focus();
+    }
+    lastMermaidModalTrigger = null;
+  });
+
+  els.mermaidModalFit.addEventListener('click', () => {
+    const isFit = els.mermaidModalBody.classList.toggle('is-fit');
+    els.mermaidModalFit.classList.toggle('is-active', isFit);
+    els.mermaidModalFit.setAttribute('aria-pressed', String(isFit));
+    els.mermaidModalFit.textContent = isFit ? 'Fit width' : 'Actual size';
+  });
+
+  els.mermaidModalCopySvg.addEventListener('click', () => {
+    const svgEl = els.mermaidModalBody.querySelector('svg');
+    if (svgEl) handleMermaidCopySvg(svgEl);
+  });
+
+  els.mermaidModalCopyPng.addEventListener('click', () => {
+    const svgEl = els.mermaidModalBody.querySelector('svg');
+    if (svgEl) handleMermaidCopyPng(svgEl);
+  });
+}
+
 /* Preview visibility & split resizer */
 function setPreviewVisible(visible, persist = true) {
   els.workspace.classList.toggle('preview-hidden', !visible);
@@ -480,6 +576,7 @@ function init() {
   initTheme();
   initSplitResizer();
   initMermaidPopover();
+  initMermaidModal();
 
   const savedPreview = localStorage.getItem(STORAGE_KEYS.previewVisible);
   setPreviewVisible(savedPreview !== 'false', false);
@@ -531,11 +628,28 @@ function init() {
   });
   els.previewContent.addEventListener('click', (e) => {
     const jumpBtn = e.target.closest('.mermaid-error-jump');
-    if (!jumpBtn) return;
-    const line = Number(jumpBtn.dataset.line) || 1;
-    const col = Number(jumpBtn.dataset.col) || 1;
-    editor.jumpToLineColumn(line, col);
-    setStatus(`Jumped to line ${line}, col ${col}`);
+    if (jumpBtn) {
+      const line = Number(jumpBtn.dataset.line) || 1;
+      const col = Number(jumpBtn.dataset.col) || 1;
+      editor.jumpToLineColumn(line, col);
+      setStatus(`Jumped to line ${line}, col ${col}`);
+      return;
+    }
+
+    const actionBtn = e.target.closest('.mermaid-tool-btn[data-mermaid-action]');
+    if (!actionBtn) return;
+    const figure = actionBtn.closest('.mermaid-block');
+    const svgEl = figure?.querySelector('.mermaid-canvas svg');
+    if (!svgEl) return;
+
+    const action = actionBtn.dataset.mermaidAction;
+    if (action === 'copy-svg') {
+      handleMermaidCopySvg(svgEl);
+    } else if (action === 'copy-png') {
+      handleMermaidCopyPng(svgEl);
+    } else if (action === 'expand') {
+      openMermaidModal(svgEl, figure.getAttribute('aria-label') || 'Mermaid diagram', actionBtn);
+    }
   });
   els.btnPreview.addEventListener('click', () => {
     setPreviewVisible(els.workspace.classList.contains('preview-hidden'));
