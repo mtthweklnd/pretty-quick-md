@@ -78,6 +78,64 @@
             <span>Clear</span>
           </button>
 
+          <div class="popover-anchor">
+            <button
+              id="btn-mermaid"
+              class="btn"
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="mermaid-popover"
+              title="Insert Mermaid diagram (Ctrl+Shift+M)"
+            >
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect
+                  x="3"
+                  y="3"
+                  width="7"
+                  height="6"
+                  rx="1.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                />
+                <rect
+                  x="14"
+                  y="15"
+                  width="7"
+                  height="6"
+                  rx="1.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                />
+                <path
+                  d="M6.5 9v5.5a2 2 0 0 0 2 2H14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span>Diagram</span>
+            </button>
+
+            <section
+              id="mermaid-popover"
+              class="mermaid-popover"
+              role="menu"
+              aria-label="Insert Mermaid diagram template"
+              hidden
+            >
+              <div class="mermaid-popover-header">
+                <span>Insert Mermaid Diagram</span>
+                <kbd>Ctrl+Shift+M</kbd>
+              </div>
+              <div id="mermaid-template-list" class="mermaid-template-list"></div>
+            </section>
+          </div>
+
           <div class="toolbar-divider" aria-hidden="true"></div>
 
           <label
@@ -292,7 +350,7 @@
         <div class="status-right">
           <span id="status-message" class="status-message">Ready</span>
           <span class="status-shortcuts">
-            <kbd>Ctrl+Shift+F</kbd> Format · <kbd>Ctrl+Shift+C</kbd> Copy · <kbd>Ctrl+Z</kbd> Undo
+            <kbd>Ctrl+Shift+F</kbd> Format · <kbd>Ctrl+Shift+C</kbd> Copy · <kbd>Ctrl+Shift+M</kbd> Diagram · <kbd>Ctrl+Z</kbd> Undo
           </span>
         </div>
       </footer>
@@ -300,7 +358,6 @@
 
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-    <script src="/vendor/mermaid.min.js"></script>
     <script type="module" src="/app.js"></script>
   </body>
 </html>

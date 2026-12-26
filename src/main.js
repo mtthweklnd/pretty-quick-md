@@ -1,5 +1,6 @@
 import { createMarkdownEditor } from './editor.js';
 import { renderMarkdownPreview } from './preview.js';
+import { MERMAID_TEMPLATES } from './mermaid-templates.js';
 
 const STORAGE_KEYS = {
   theme: 'pq:theme',
@@ -19,6 +20,9 @@ const els = {
   btnCopy: document.getElementById('btn-copy'),
   btnCopyLabel: document.getElementById('btn-copy-label'),
   btnClear: document.getElementById('btn-clear'),
+  btnMermaid: document.getElementById('btn-mermaid'),
+  mermaidPopover: document.getElementById('mermaid-popover'),
+  mermaidTemplateList: document.getElementById('mermaid-template-list'),
   toggleAutoCopy: document.getElementById('toggle-auto-copy'),
   btnPreview: document.getElementById('btn-preview'),
   btnSettings: document.getElementById('btn-settings'),
@@ -134,7 +138,7 @@ function flashCopyButton() {
 
 let editor;
 
-function schedulePreviewRender(delayMs = 110) {
+function schedulePreviewRender(delayMs = 110, { scrollToStartLine = null } = {}) {
   if (!editor) return;
   if (els.workspace.classList.contains('preview-hidden')) return;
   if (previewTimer) clearTimeout(previewTimer);
@@ -144,6 +148,7 @@ function schedulePreviewRender(delayMs = 110) {
       contentEl: els.previewContent,
       emptyEl: els.previewEmpty,
       theme: getTheme(),
+      scrollToStartLine,
     });
   }, delayMs);
 }
@@ -285,8 +290,110 @@ async function saveConfigPatch(patch) {
 
 function toggleSettingsPopover(forceOpen) {
   const willOpen = forceOpen ?? els.settingsPopover.hidden;
+  if (willOpen) {
+    toggleMermaidPopover(false);
+  }
   els.settingsPopover.hidden = !willOpen;
   els.btnSettings.setAttribute('aria-expanded', String(willOpen));
+}
+
+function getMermaidTemplateButtons() {
+  return Array.from(els.mermaidTemplateList.querySelectorAll('.mermaid-template-btn'));
+}
+
+function toggleMermaidPopover(forceOpen) {
+  const willOpen = forceOpen ?? els.mermaidPopover.hidden;
+  if (willOpen && !els.settingsPopover.hidden) {
+    els.settingsPopover.hidden = true;
+    els.btnSettings.setAttribute('aria-expanded', 'false');
+  }
+  els.mermaidPopover.hidden = !willOpen;
+  els.btnMermaid.setAttribute('aria-expanded', String(willOpen));
+  if (willOpen) {
+    const firstBtn = getMermaidTemplateButtons()[0];
+    firstBtn?.focus();
+  }
+}
+
+function ensurePreviewVisibleAndScroll(startLine) {
+  if (els.workspace.classList.contains('preview-hidden')) {
+    setPreviewVisible(true);
+  }
+  schedulePreviewRender(0, { scrollToStartLine: startLine });
+}
+
+function insertMermaidTemplateById(template) {
+  toggleMermaidPopover(false);
+  const { startLine } = editor.insertMermaidTemplate(template);
+  updateStats(editor.getValue());
+  ensurePreviewVisibleAndScroll(startLine);
+  setStatus(`Inserted ${template.label} diagram`);
+}
+
+function handleMermaidShortcut() {
+  if (editor.hasSelection()) {
+    toggleMermaidPopover(false);
+    const { startLine } = editor.wrapSelectionInMermaid();
+    updateStats(editor.getValue());
+    ensurePreviewVisibleAndScroll(startLine);
+    setStatus('Wrapped selection in Mermaid block');
+    showToast('Wrapped in Mermaid block', 'success');
+    return;
+  }
+  toggleMermaidPopover(true);
+}
+
+function initMermaidPopover() {
+  const frag = document.createDocumentFragment();
+  for (const tpl of MERMAID_TEMPLATES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mermaid-template-btn';
+    btn.setAttribute('role', 'menuitem');
+    btn.dataset.templateId = tpl.id;
+    btn.dataset.key = tpl.key;
+    btn.innerHTML = `<span class="mermaid-template-meta"><span class="mermaid-template-label">${tpl.label}</span><span class="mermaid-template-desc">${tpl.description}</span></span><kbd class="mermaid-template-key">${tpl.key}</kbd>`;
+    btn.addEventListener('click', () => insertMermaidTemplateById(tpl));
+    frag.appendChild(btn);
+  }
+  els.mermaidTemplateList.appendChild(frag);
+
+  els.mermaidPopover.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleMermaidPopover(false);
+      editor.focus();
+      return;
+    }
+
+    const byKey = MERMAID_TEMPLATES.find((tpl) => tpl.key === e.key);
+    if (byKey) {
+      e.preventDefault();
+      insertMermaidTemplateById(byKey);
+      return;
+    }
+
+    const buttons = getMermaidTemplateButtons();
+    if (buttons.length === 0) return;
+    const currentIndex = buttons.indexOf(document.activeElement);
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const next = (currentIndex + 1) % buttons.length;
+      buttons[next].focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prev = (currentIndex - 1 + buttons.length) % buttons.length;
+      buttons[prev].focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      buttons[0].focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      buttons[buttons.length - 1].focus();
+    }
+  });
 }
 
 /* Preview visibility & split resizer */
@@ -372,6 +479,7 @@ function init() {
   initServerLifecycle();
   initTheme();
   initSplitResizer();
+  initMermaidPopover();
 
   const savedPreview = localStorage.getItem(STORAGE_KEYS.previewVisible);
   setPreviewVisible(savedPreview !== 'false', false);
@@ -405,11 +513,30 @@ function init() {
     onClearShortcut() {
       handleClear();
     },
+    onMermaidShortcut() {
+      handleMermaidShortcut();
+    },
   });
 
   els.btnFormat.addEventListener('click', () => formatDocument({ source: 'manual' }));
   els.btnCopy.addEventListener('click', handleCopy);
   els.btnClear.addEventListener('click', handleClear);
+  els.btnMermaid.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (editor.hasSelection()) {
+      handleMermaidShortcut();
+    } else {
+      toggleMermaidPopover();
+    }
+  });
+  els.previewContent.addEventListener('click', (e) => {
+    const jumpBtn = e.target.closest('.mermaid-error-jump');
+    if (!jumpBtn) return;
+    const line = Number(jumpBtn.dataset.line) || 1;
+    const col = Number(jumpBtn.dataset.col) || 1;
+    editor.jumpToLineColumn(line, col);
+    setStatus(`Jumped to line ${line}, col ${col}`);
+  });
   els.btnPreview.addEventListener('click', () => {
     setPreviewVisible(els.workspace.classList.contains('preview-hidden'));
   });
@@ -430,6 +557,13 @@ function init() {
       e.target !== els.btnSettings
     ) {
       toggleSettingsPopover(false);
+    }
+    if (
+      !els.mermaidPopover.hidden &&
+      !els.mermaidPopover.contains(e.target) &&
+      !els.btnMermaid.contains(e.target)
+    ) {
+      toggleMermaidPopover(false);
     }
   });
 
@@ -465,9 +599,16 @@ function init() {
 
   // Global keyboard shortcuts (when focus is outside editor)
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !els.settingsPopover.hidden) {
-      toggleSettingsPopover(false);
-      return;
+    if (e.key === 'Escape') {
+      if (!els.mermaidPopover.hidden) {
+        toggleMermaidPopover(false);
+        editor.focus();
+        return;
+      }
+      if (!els.settingsPopover.hidden) {
+        toggleSettingsPopover(false);
+        return;
+      }
     }
 
     const mod = e.ctrlKey || e.metaKey;
@@ -488,6 +629,9 @@ function init() {
       } else if (k === 'k') {
         e.preventDefault();
         handleClear();
+      } else if (k === 'm') {
+        e.preventDefault();
+        handleMermaidShortcut();
       }
     }
   });

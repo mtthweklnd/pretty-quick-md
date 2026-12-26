@@ -90,8 +90,14 @@ const editorTheme = EditorView.theme({
 });
 
 export function createMarkdownEditor(mountEl, callbacks) {
-  const { onChange, onFullPaste, onFormatShortcut, onCopyShortcut, onClearShortcut } =
-    callbacks;
+  const {
+    onChange,
+    onFullPaste,
+    onFormatShortcut,
+    onCopyShortcut,
+    onClearShortcut,
+    onMermaidShortcut,
+  } = callbacks;
 
   let pendingFullPaste = false;
   let clearPendingTimer = null;
@@ -118,6 +124,14 @@ export function createMarkdownEditor(mountEl, callbacks) {
       preventDefault: true,
       run: () => {
         onClearShortcut?.();
+        return true;
+      },
+    },
+    {
+      key: 'Mod-Shift-m',
+      preventDefault: true,
+      run: () => {
+        onMermaidShortcut?.();
         return true;
       },
     },
@@ -218,6 +232,94 @@ export function createMarkdownEditor(mountEl, callbacks) {
           selection: { anchor: 0 },
         });
       }
+      view.focus();
+    },
+    hasSelection() {
+      return !view.state.selection.main.empty;
+    },
+    wrapSelectionInMermaid() {
+      const sel = view.state.selection.main;
+      const selected = view.state.doc.sliceString(sel.from, sel.to);
+      const docText = view.state.doc.toString();
+      const before = docText.slice(0, sel.from);
+      const after = docText.slice(sel.to);
+      const prefix =
+        sel.from === 0 ? '' : before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+      const suffix =
+        sel.to === docText.length
+          ? '\n'
+          : after.startsWith('\n\n')
+            ? ''
+            : after.startsWith('\n')
+              ? '\n'
+              : '\n\n';
+      const body = selected.replace(/\r?\n$/, '');
+      const insert = `${prefix}\`\`\`mermaid\n${body}\n\`\`\`${suffix}`;
+      const fencePos = sel.from + prefix.length;
+      const anchor = fencePos + '```mermaid\n'.length + body.length;
+
+      view.dispatch({
+        changes: { from: sel.from, to: sel.to, insert },
+        selection: { anchor },
+        scrollIntoView: true,
+      });
+      view.focus();
+
+      return { startLine: view.state.doc.lineAt(fencePos).number };
+    },
+    insertMermaidTemplate(template) {
+      const sel = view.state.selection.main;
+      const docText = view.state.doc.toString();
+      const before = docText.slice(0, sel.from);
+      const after = docText.slice(sel.to);
+      const prefix =
+        sel.from === 0 ? '' : before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+      const suffix =
+        sel.to === docText.length
+          ? '\n'
+          : after.startsWith('\n\n')
+            ? ''
+            : after.startsWith('\n')
+              ? '\n'
+              : '\n\n';
+
+      const body = template.body || '';
+      const openFence = '```mermaid\n';
+      const insert = `${prefix}${openFence}${body}\n\`\`\`${suffix}`;
+      const fencePos = sel.from + prefix.length;
+      const bodyStart = fencePos + openFence.length;
+
+      let selection;
+      if (template.selectText && body.includes(template.selectText)) {
+        const idx = body.indexOf(template.selectText);
+        selection = {
+          anchor: bodyStart + idx,
+          head: bodyStart + idx + template.selectText.length,
+        };
+      } else {
+        selection = { anchor: bodyStart };
+      }
+
+      view.dispatch({
+        changes: { from: sel.from, to: sel.to, insert },
+        selection,
+        scrollIntoView: true,
+      });
+      view.focus();
+
+      return { startLine: view.state.doc.lineAt(fencePos).number };
+    },
+    jumpToLineColumn(lineNumber, column = 1) {
+      const doc = view.state.doc;
+      const clampedLine = Math.max(1, Math.min(doc.lines, lineNumber));
+      const line = doc.line(clampedLine);
+      const colOffset = Math.max(0, Math.min(line.length, (column || 1) - 1));
+      const pos = line.from + colOffset;
+
+      view.dispatch({
+        selection: { anchor: pos },
+        scrollIntoView: true,
+      });
       view.focus();
     },
   };

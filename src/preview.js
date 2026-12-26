@@ -2,6 +2,10 @@ import { Marked } from 'marked';
 import hljs from 'highlight.js';
 import katex from 'katex';
 import DOMPurify from 'dompurify';
+import {
+  extractMermaidErrorLocation,
+  getMermaidBlockStartLines,
+} from './mermaid-templates.js';
 
 function escapeHtml(str) {
   return String(str)
@@ -96,12 +100,80 @@ const PURIFY_CONFIG = {
   ADD_ATTR: ['data-mermaid', 'target', 'rel', 'aria-hidden'],
 };
 
+const MERMAID_SVG_PURIFY_CONFIG = {
+  USE_PROFILES: { svg: true, svgFilters: true, html: true },
+  ADD_TAGS: ['foreignObject'],
+  ADD_ATTR: [
+    'dominant-baseline',
+    'aria-roledescription',
+    'aria-labelledby',
+    'aria-describedby',
+    'role',
+  ],
+  HTML_INTEGRATION_POINTS: { foreignobject: true },
+  FORBID_TAGS: ['script', 'iframe', 'object', 'embed'],
+};
+
 let renderSeq = 0;
 let mermaidCounter = 0;
+let mermaidLoadPromise = null;
 
-function configureMermaid(theme) {
-  if (!window.mermaid) return;
-  window.mermaid.initialize({
+function loadMermaid() {
+  if (window.mermaid) {
+    return Promise.resolve(window.mermaid);
+  }
+  if (mermaidLoadPromise) {
+    return mermaidLoadPromise;
+  }
+
+  mermaidLoadPromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[data-mermaid-vendor]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(window.mermaid), { once: true });
+      existing.addEventListener(
+        'error',
+        () => {
+          mermaidLoadPromise = null;
+          reject(new Error('Failed to load Mermaid rendering engine.'));
+        },
+        { once: true }
+      );
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = '/vendor/mermaid.min.js';
+    script.async = true;
+    script.dataset.mermaidVendor = 'true';
+    script.addEventListener(
+      'load',
+      () => {
+        if (window.mermaid) {
+          resolve(window.mermaid);
+        } else {
+          mermaidLoadPromise = null;
+          reject(new Error('Mermaid script loaded without exposing window.mermaid.'));
+        }
+      },
+      { once: true }
+    );
+    script.addEventListener(
+      'error',
+      () => {
+        mermaidLoadPromise = null;
+        script.remove();
+        reject(new Error('Failed to load Mermaid rendering engine.'));
+      },
+      { once: true }
+    );
+    document.head.appendChild(script);
+  });
+
+  return mermaidLoadPromise;
+}
+
+function configureMermaid(mermaid, theme) {
+  mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'strict',
     theme: theme === 'dark' ? 'dark' : 'default',
@@ -114,6 +186,7 @@ export async function renderMarkdownPreview({
   contentEl,
   emptyEl,
   theme,
+  scrollToStartLine = null,
 }) {
   const currentSeq = ++renderSeq;
   const trimmed = markdown.trim();
@@ -139,22 +212,59 @@ export async function renderMarkdownPreview({
   }
 
   const mermaidNodes = Array.from(contentEl.querySelectorAll('.mermaid-block[data-mermaid]'));
-  if (mermaidNodes.length === 0 || !window.mermaid) {
+  if (mermaidNodes.length === 0) {
     return;
   }
 
-  configureMermaid(theme);
+  const startLines = getMermaidBlockStartLines(markdown);
+  mermaidNodes.forEach((node, idx) => {
+    const line = startLines[idx];
+    if (Number.isInteger(line) && line > 0) {
+      node.setAttribute('data-start-line', String(line));
+    }
+  });
+
+  if (scrollToStartLine) {
+    const target =
+      mermaidNodes.find((n) => Number(n.getAttribute('data-start-line')) === scrollToStartLine) ||
+      mermaidNodes[mermaidNodes.length - 1];
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  let mermaid;
+  try {
+    mermaid = await loadMermaid();
+  } catch (err) {
+    if (currentSeq !== renderSeq) return;
+    const errMsg = escapeHtml(err?.message || 'Failed to load Mermaid rendering engine.');
+    for (const node of mermaidNodes) {
+      const source = decodeURIComponent(node.getAttribute('data-mermaid') || '');
+      node.innerHTML = `<div class="mermaid-error"><div class="mermaid-error-header"><strong>Mermaid error</strong></div><div class="mermaid-error-message">${errMsg}</div><pre><code>${escapeHtml(source)}</code></pre></div>`;
+    }
+    return;
+  }
+
+  if (currentSeq !== renderSeq || !mermaid) return;
+  configureMermaid(mermaid, theme);
 
   for (const node of mermaidNodes) {
     if (currentSeq !== renderSeq) return;
     const encoded = node.getAttribute('data-mermaid') || '';
     const source = decodeURIComponent(encoded);
+    const startLine = Number(node.getAttribute('data-start-line')) || 0;
     const id = `pq-mermaid-${++mermaidCounter}`;
 
+    if (!source.trim()) {
+      node.innerHTML =
+        '<span class="mermaid-empty-note">Empty Mermaid block — add diagram syntax to render.</span>';
+      continue;
+    }
+
     try {
-      const { svg } = await window.mermaid.render(id, source);
+      await mermaid.parse(source);
+      const { svg } = await mermaid.render(id, source);
       if (currentSeq !== renderSeq) return;
-      node.innerHTML = svg;
+      node.innerHTML = DOMPurify.sanitize(svg, MERMAID_SVG_PURIFY_CONFIG);
     } catch (err) {
       // Mermaid may inject an orphan error node on failure; remove it cleanly.
       const stray = document.getElementById(`d${id}`);
@@ -162,7 +272,11 @@ export async function renderMarkdownPreview({
 
       if (currentSeq !== renderSeq) return;
       const errMsg = escapeHtml(err?.message || 'Invalid Mermaid diagram syntax');
-      node.innerHTML = `<div class="mermaid-error"><strong>Mermaid syntax error:</strong> ${errMsg}<pre><code>${escapeHtml(source)}</code></pre></div>`;
+      const loc = extractMermaidErrorLocation(err, startLine);
+      const jumpBtn = loc
+        ? `<button type="button" class="mermaid-error-jump" data-line="${loc.line}" data-col="${loc.column}">Jump to line ${loc.line}, col ${loc.column}</button>`
+        : '';
+      node.innerHTML = `<div class="mermaid-error"><div class="mermaid-error-header"><strong>Mermaid syntax error</strong>${jumpBtn}</div><div class="mermaid-error-message">${errMsg}</div><pre><code>${escapeHtml(source)}</code></pre></div>`;
     }
   }
 }
