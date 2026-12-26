@@ -66,88 +66,112 @@ function encodePng(width, height, rgba) {
   ]);
 }
 
-function blendPixel(rgba, size, x, y, r, g, b, a) {
-  if (x < 0 || y < 0 || x >= size || y >= size || a <= 0) return;
-  const idx = (y * size + x) * 4;
-  const srcA = a / 255;
-  const dstA = rgba[idx + 3] / 255;
-  const outA = srcA + dstA * (1 - srcA);
-  if (outA <= 0) return;
-  rgba[idx] = Math.round((r * srcA + rgba[idx] * dstA * (1 - srcA)) / outA);
-  rgba[idx + 1] = Math.round((g * srcA + rgba[idx + 1] * dstA * (1 - srcA)) / outA);
-  rgba[idx + 2] = Math.round((b * srcA + rgba[idx + 2] * dstA * (1 - srcA)) / outA);
-  rgba[idx + 3] = Math.round(outA * 255);
+function pointInRoundedRect(x, y, rx, ry, rw, rh, radius) {
+  const cx = Math.max(rx + radius, Math.min(x, rx + rw - radius));
+  const cy = Math.max(ry + radius, Math.min(y, ry + rh - radius));
+  const dx = x - cx;
+  const dy = y - cy;
+  return dx * dx + dy * dy <= radius * radius;
 }
 
-function distToSegment(px, py, x1, y1, x2, y2) {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const lenSq = dx * dx + dy * dy;
-  const t = lenSq === 0 ? 0 : Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
-  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+function pointInPolygon(x, y, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i, i += 1) {
+    const xi = pts[i][0];
+    const yi = pts[i][1];
+    const xj = pts[j][0];
+    const yj = pts[j][1];
+    const intersect = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
 }
 
-function renderIconRgba(size) {
+function pointInSlantedPill(x, y, topY, botY, topLeftX, botLeftX, capCenterX) {
+  if (y < topY || y > botY) return false;
+  const t = (y - topY) / (botY - topY);
+  const leftX = topLeftX + (botLeftX - topLeftX) * t;
+  if (x < leftX) return false;
+  if (x <= capCenterX) return true;
+  const r = (botY - topY) / 2;
+  const cy = topY + r;
+  const dx = x - capCenterX;
+  const dy = y - cy;
+  return dx * dx + dy * dy <= r * r;
+}
+
+/* Exact 256x256 vector geometry matching assets/icon.svg */
+const BOLT_POLY = [
+  [78, 46],
+  [116, 46],
+  [94, 134],
+  [120, 134],
+  [66, 206],
+  [64.2, 207.8],
+  [63.5, 207.5],
+  [64.2, 205.2],
+  [76, 158],
+  [50, 158],
+];
+
+const BARS = [
+  { topY: 46, botY: 82, topLeftX: 130, botLeftX: 121, capCenterX: 172, color: [84, 175, 176] }, // #54AFB0
+  { topY: 94, botY: 130, topLeftX: 118, botLeftX: 109, capCenterX: 194, color: [234, 91, 93] }, // #EA5B5D
+  { topY: 142, botY: 178, topLeftX: 131, botLeftX: 104, capCenterX: 172, color: [190, 131, 189] }, // #BE83BD
+];
+
+const COLOR_BG = [26, 32, 44]; // #1A202C
+const COLOR_BOLT = [247, 183, 60]; // #F7B73C
+
+function sampleIcon(u, v) {
+  if (!pointInRoundedRect(u, v, 8, 8, 240, 240, 54)) {
+    return null;
+  }
+  if (pointInPolygon(u, v, BOLT_POLY)) {
+    return COLOR_BOLT;
+  }
+  for (let i = 0; i < BARS.length; i += 1) {
+    const b = BARS[i];
+    if (pointInSlantedPill(u, v, b.topY, b.botY, b.topLeftX, b.botLeftX, b.capCenterX)) {
+      return b.color;
+    }
+  }
+  return COLOR_BG;
+}
+
+export function renderIconRgba(size) {
   const rgba = Buffer.alloc(size * size * 4);
-  const pad = size * 0.06;
-  const radius = size * 0.22;
-  const minX = pad;
-  const maxX = size - pad;
-  const minY = pad;
-  const maxY = size - pad;
+  const ss = size <= 48 ? 8 : 4;
+  const invTotal = 1 / (ss * ss);
+  const scale = 256 / size;
 
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
-      const cx = x + 0.5;
-      const cy = y + 0.5;
+      let rAcc = 0;
+      let gAcc = 0;
+      let bAcc = 0;
+      let aAcc = 0;
 
-      // Signed distance to rounded rectangle
-      const rx = Math.max(minX + radius - cx, 0, cx - (maxX - radius));
-      const ry = Math.max(minY + radius - cy, 0, cy - (maxY - radius));
-      const d = Math.hypot(rx, ry) - radius;
-
-      if (d < 0.7) {
-        const cov = Math.max(0, Math.min(1, 0.7 - d));
-        const t = (cx + cy) / (2 * size);
-        // Indigo (#6366F1) -> Blue (#3B82F6)
-        const r = Math.round(99 + (59 - 99) * t);
-        const g = Math.round(102 + (130 - 102) * t);
-        const b = Math.round(241 + (246 - 241) * t);
-        blendPixel(rgba, size, x, y, r, g, b, Math.round(cov * 255));
+      for (let sy = 0; sy < ss; sy += 1) {
+        const v = (y + (sy + 0.5) / ss) * scale;
+        for (let sx = 0; sx < ss; sx += 1) {
+          const u = (x + (sx + 0.5) / ss) * scale;
+          const col = sampleIcon(u, v);
+          if (col !== null) {
+            rAcc += col[0];
+            gAcc += col[1];
+            bAcc += col[2];
+            aAcc += 1;
+          }
+        }
       }
 
-      // Draw crisp white "M" glyph on left-center
-      const stroke = size * 0.048;
-      const mLeft = size * 0.25;
-      const mMid = size * 0.43;
-      const mRight = size * 0.61;
-      const mTop = size * 0.34;
-      const mBot = size * 0.68;
-      const mValley = size * 0.54;
-
-      const dM = Math.min(
-        distToSegment(cx, cy, mLeft, mBot, mLeft, mTop),
-        distToSegment(cx, cy, mLeft, mTop, mMid, mValley),
-        distToSegment(cx, cy, mMid, mValley, mRight, mTop),
-        distToSegment(cx, cy, mRight, mTop, mRight, mBot)
-      );
-
-      if (dM < stroke + 0.7) {
-        const cov = Math.max(0, Math.min(1, stroke + 0.7 - dM));
-        blendPixel(rgba, size, x, y, 255, 255, 255, Math.round(cov * 255));
-      }
-
-      // Draw golden 4-point sparkle in top-right
-      const sx = size * 0.75;
-      const sy = size * 0.31;
-      const sr = size * 0.11;
-      const dx = Math.abs(cx - sx);
-      const dy = Math.abs(cy - sy);
-      // Astroid-like star distance
-      const starVal = Math.pow(dx / sr, 0.65) + Math.pow(dy / sr, 0.65);
-      if (starVal < 1.08) {
-        const cov = Math.max(0, Math.min(1, (1.08 - starVal) * 5));
-        blendPixel(rgba, size, x, y, 253, 224, 71, Math.round(cov * 255));
+      if (aAcc > 0) {
+        const idx = (y * size + x) * 4;
+        rgba[idx] = Math.round(rAcc / aAcc);
+        rgba[idx + 1] = Math.round(gAcc / aAcc);
+        rgba[idx + 2] = Math.round(bAcc / aAcc);
+        rgba[idx + 3] = Math.round(aAcc * invTotal * 255);
       }
     }
   }
@@ -155,7 +179,7 @@ function renderIconRgba(size) {
   return rgba;
 }
 
-function buildIco(sizes) {
+export function buildIco(sizes) {
   const pngs = sizes.map((size) => ({
     size,
     data: encodePng(size, size, renderIconRgba(size)),
@@ -218,7 +242,10 @@ async function createDesktopShortcut() {
   console.log(`Created Desktop shortcut: ${stdout.trim()}`);
 }
 
-createDesktopShortcut().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isMain) {
+  createDesktopShortcut().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

@@ -1,12 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <defs>
-    <linearGradient id="bg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#6366F1"/>
-      <stop offset="100%" stop-color="#3B82F6"/>
-    </linearGradient>
-  </defs>
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#bg)"/>
-  <path d="M16 42V22h5.2l6.8 9.2L34.8 22H40v20h-5.2V30.4l-6.8 8.9-6.8-8.9V42H16z" fill="#FFFFFF"/>
-  <path d="M48 14l1.6 4.4L54 20l-4.4 1.6L48 26l-1.6-4.4L42 20l4.4-1.6L48 14z" fill="#FDE047"/>
-  <circle cx="51" cy="30" r="2.2" fill="#BAE6FD"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="#1A202C" />
+  <path
+    d="M78 46H116L94 134H120L66 206Q63 210 64.2 205.2L76 158H50L78 46Z"
+    fill="#F7B73C"
+  />
+  <path
+    d="M130 46H172A18 18 0 0 1 172 82H121L130 46Z"
+    fill="#54AFB0"
+  />
+  <path
+    d="M118 94H194A18 18 0 0 1 194 130H109L118 94Z"
+    fill="#EA5B5D"
+  />
+  <path
+    d="M131 142H172A18 18 0 0 1 172 178H104L131 142Z"
+    fill="#BE83BD"
+  />
 </svg>
