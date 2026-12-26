@@ -18,6 +18,7 @@ Double-click the **Pretty Quick** shortcut on your Desktop (`C:\Users\meklund\On
 | `Ctrl+Shift+F` | Format Markdown with Prettier |
 | `Ctrl+Shift+C` | Copy Markdown to clipboard |
 | `Ctrl+Shift+K` | Clear editor |
+| `Ctrl+Shift+M` | Insert Mermaid diagram template (or wrap selection) |
 | `Ctrl+Z` | Undo (reverts Prettier formatting in one step) |
 | `Ctrl+\` | Toggle rendered preview pane |
 

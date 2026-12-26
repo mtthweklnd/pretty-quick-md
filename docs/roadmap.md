@@ -19,23 +19,23 @@ Our goal is to make **integrated Mermaid diagram support and rendering accessibl
 
 ## Phased Plan
 
-### Phase 1 — Fast, On-Demand Rendering Engine
-- Remove the eager blocking `<script src="/vendor/mermaid.min.js">` load from `src/index.html` and lazy-load Mermaid only when a document contains a ```` ```mermaid ```` block.
-- Decide between keeping `mermaid@11.x` (lazy-loaded UMD) or upgrading to `mermaid@13.0.0` (native ESM with `esbuild` per-diagram code-splitting, structured line/column parse errors, and ASCII output).
-- Sanitize rendered SVG output with `DOMPurify` as defense-in-depth alongside `securityLevel: 'strict'`.
+### Phase 1 — Fast, On-Demand Rendering Engine *(Completed)*
+- [x] Remove the eager blocking `<script src="/vendor/mermaid.min.js">` load from `src/index.html` and lazy-load Mermaid only when a document contains a ```` ```mermaid ```` block.
+- [x] Keep `mermaid@11.x` as a lazy-loaded UMD bundle for minimal churn and instant startup (`dist/vendor/mermaid.min.js` is only fetched when a diagram is rendered).
+- [x] Sanitize rendered SVG output with `DOMPurify` as defense-in-depth alongside `securityLevel: 'strict'`.
 
-### Phase 2 — Keyboard Shortcut Workflow (`Ctrl+Shift+M`)
-- Wire a dedicated keyboard shortcut in CodeMirror (`src/editor.js`) and global listeners (`src/main.js`) consistent with existing shortcuts (`Ctrl+Shift+F`, `Ctrl+Shift+C`, `Ctrl+Shift+K`, `Ctrl+\`).
-- Support quick diagram insertion (e.g., fenced ```` ```mermaid ```` block or lightweight template picker for Flowchart, Sequence, ER, and State diagrams pre-seeded with `accTitle` / `accDescr`) and ensure the preview pane opens/scrolls cleanly to the rendered visual.
-- Surface structured `mermaid.parse()` syntax diagnostics with line/column pointers alongside the existing error banner pattern.
+### Phase 2 — Keyboard Shortcut Workflow (`Ctrl+Shift+M`) *(Completed)*
+- [x] Wire a dedicated keyboard shortcut in CodeMirror (`src/editor.js`) and global listeners (`src/main.js`) consistent with existing shortcuts (`Ctrl+Shift+F`, `Ctrl+Shift+C`, `Ctrl+Shift+K`, `Ctrl+\`).
+- [x] Support quick diagram insertion (template picker for Flowchart, Sequence, ER, State, and Blank blocks pre-seeded with `accTitle` / `accDescr`) and ensure the preview pane opens/scrolls cleanly to the rendered visual.
+- [x] Surface structured `mermaid.parse()` syntax diagnostics with line/column jump-to-editor buttons.
 
-### Phase 3 — Accessibility & Theme Polish
-- Replace Mermaid's built-in `'default'` / `'dark'` themes with `theme: 'base'` and explicit `themeVariables` mapped to Pretty Quick's CSS variables (`src/styles.css`) to meet WCAG AA contrast (>= 4.5:1 text, >= 3:1 strokes).
-- Wrap rendered diagrams in `<figure>` landmarks with synthesized fallback `aria-label`s when authors omit `accTitle`, plus a keyboard-accessible **View Source** disclosure.
+### Phase 3 — Accessibility & Theme Polish *(Completed)*
+- [x] Replace Mermaid's built-in `'default'` / `'dark'` themes with `theme: 'base'` and explicit `themeVariables` mapped to Pretty Quick's CSS variables (`src/styles.css` + `src/mermaid-theme.js`) meeting WCAG AA contrast (>= 4.5:1 text, >= 3:1 strokes), verified by `tests/mermaid-theme.test.js`.
+- [x] Wrap rendered diagrams in `<figure>` landmarks with synthesized fallback `aria-label`s when authors omit `accTitle`, plus a keyboard-accessible **View source** disclosure.
 
-### Phase 4 — Diagram Export & Inspection Utilities
-- Add a lightweight hover/focus toolbar on each rendered diagram for **Copy SVG**, **Copy PNG** (local Canvas rasterization), and **Expand / Fit Width** modal viewing.
-- Evaluate whether optional cloud AI features (Mermaid Chart's `api.mermaid.ai` for natural-language generation or syntax repair) are worth supporting behind an opt-in user API key.
+### Phase 4 — Diagram Export & Inspection Utilities *(Completed)*
+- [x] Add a lightweight hover/focus toolbar on each rendered diagram for **Copy SVG**, **Copy PNG** (local 2× Canvas rasterization with download fallback), and **Expand / Fit Width** modal viewing (`src/mermaid-export.js`, `src/main.js`, `src/index.html`).
+- [x] **Cloud AI evaluation (`api.mermaid.ai`):** Deferred. Pretty Quick's core value is 100% offline, zero-exfiltration Markdown editing with instant local rendering. Adding `api.mermaid.ai` would introduce network transmission of private notes, API key storage, and credit costs for `/v1/generate` and `/v1/repair` (25 credits/call). Revisit only as an explicit, opt-in BYO-key feature if requested.
 
 ---
 
