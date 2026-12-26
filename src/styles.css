@@ -32,6 +32,31 @@
   --hl-heading: #1e293b;
   --hl-link: #4f46e5;
   --hl-meta: #64748b;
+
+  /* Mermaid theme tokens (Light — WCAG AA >= 4.5:1 text, >= 3:1 strokes) */
+  --mermaid-bg: #ffffff;
+  --mermaid-primary-bg: #eef2ff;
+  --mermaid-primary-text: #0f172a;
+  --mermaid-primary-border: #4f46e5;
+  --mermaid-secondary-bg: #f1f5f9;
+  --mermaid-secondary-text: #0f172a;
+  --mermaid-secondary-border: #475569;
+  --mermaid-tertiary-bg: #f8fafc;
+  --mermaid-tertiary-text: #0f172a;
+  --mermaid-tertiary-border: #64748b;
+  --mermaid-line: #475569;
+  --mermaid-text: #0f172a;
+  --mermaid-note-bg: #fef9c3;
+  --mermaid-note-text: #1e293b;
+  --mermaid-note-border: #854d0e;
+  --mermaid-label-bg: #ffffff;
+  --mermaid-actor-bg: #eef2ff;
+  --mermaid-actor-border: #4f46e5;
+  --mermaid-actor-text: #0f172a;
+  --mermaid-signal: #334155;
+  --mermaid-signal-text: #0f172a;
+  --mermaid-error-bg: #fef2f2;
+  --mermaid-error-text: #991b1b;
 }
 
 :root[data-theme='dark'] {
@@ -66,6 +91,31 @@
   --hl-heading: #f8fafc;
   --hl-link: #a5b4fc;
   --hl-meta: #94a3b8;
+
+  /* Mermaid theme tokens (Dark — WCAG AA >= 4.5:1 text, >= 3:1 strokes) */
+  --mermaid-bg: #0f172a;
+  --mermaid-primary-bg: #1e293b;
+  --mermaid-primary-text: #f8fafc;
+  --mermaid-primary-border: #818cf8;
+  --mermaid-secondary-bg: #172338;
+  --mermaid-secondary-text: #e2e8f0;
+  --mermaid-secondary-border: #94a3b8;
+  --mermaid-tertiary-bg: #111c33;
+  --mermaid-tertiary-text: #e2e8f0;
+  --mermaid-tertiary-border: #64748b;
+  --mermaid-line: #94a3b8;
+  --mermaid-text: #e2e8f0;
+  --mermaid-note-bg: #3b2f13;
+  --mermaid-note-text: #fef3c7;
+  --mermaid-note-border: #eab308;
+  --mermaid-label-bg: #0f172a;
+  --mermaid-actor-bg: #1e293b;
+  --mermaid-actor-border: #818cf8;
+  --mermaid-actor-text: #f8fafc;
+  --mermaid-signal: #cbd5e1;
+  --mermaid-signal-text: #e2e8f0;
+  --mermaid-error-bg: #3b1219;
+  --mermaid-error-text: #fecaca;
 }
 
 * {
@@ -886,6 +936,12 @@ body {
   border-radius: 8px;
   background: var(--bg-subtle);
   border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mermaid-canvas {
   overflow-x: auto;
   display: flex;
   justify-content: center;
@@ -894,6 +950,41 @@ body {
 .mermaid-block svg {
   max-width: 100%;
   height: auto;
+}
+
+.mermaid-source {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.mermaid-source summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+  border-radius: 5px;
+  padding: 2px 6px;
+  margin-left: -6px;
+}
+
+.mermaid-source summary:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+.mermaid-source summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  color: var(--text);
+}
+
+.mermaid-source pre {
+  margin: 8px 0 0;
+  font-size: 12px;
 }
 
 .mermaid-empty-note {

@@ -6,6 +6,10 @@ import {
   extractMermaidErrorLocation,
   getMermaidBlockStartLines,
 } from './mermaid-templates.js';
+import {
+  buildDiagramAriaLabel,
+  buildMermaidThemeVariables,
+} from './mermaid-theme.js';
 
 function escapeHtml(str) {
   return String(str)
@@ -81,7 +85,7 @@ markedInstance.use({
     code({ text, lang }) {
       const normalized = (lang || '').trim().split(/\s+/)[0].toLowerCase();
       if (normalized === 'mermaid') {
-        return `<div class="mermaid-block" data-mermaid="${encodeURIComponent(text)}"></div>\n`;
+        return `<figure class="mermaid-block" data-mermaid="${encodeURIComponent(text)}"></figure>\n`;
       }
       if (normalized && hljs.getLanguage(normalized)) {
         const highlighted = hljs.highlight(text, {
@@ -173,11 +177,16 @@ function loadMermaid() {
 }
 
 function configureMermaid(mermaid, theme) {
+  const styles = getComputedStyle(document.documentElement);
+  const readCssVar = (name) => styles.getPropertyValue(name);
+  const themeVariables = buildMermaidThemeVariables(theme, readCssVar);
+
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'strict',
-    theme: theme === 'dark' ? 'dark' : 'default',
-    fontFamily: 'Segoe UI, system-ui, sans-serif',
+    theme: 'base',
+    themeVariables,
+    fontFamily: themeVariables.fontFamily,
   });
 }
 
@@ -264,7 +273,23 @@ export async function renderMarkdownPreview({
       await mermaid.parse(source);
       const { svg } = await mermaid.render(id, source);
       if (currentSeq !== renderSeq) return;
-      node.innerHTML = DOMPurify.sanitize(svg, MERMAID_SVG_PURIFY_CONFIG);
+      const safeSvg = DOMPurify.sanitize(svg, MERMAID_SVG_PURIFY_CONFIG);
+
+      node.innerHTML = `<div class="mermaid-canvas">${safeSvg}</div><details class="mermaid-source"><summary>View source</summary><pre><code class="language-mermaid">${escapeHtml(source)}</code></pre></details>`;
+
+      const svgEl = node.querySelector('svg');
+      const roleDesc = svgEl?.getAttribute('aria-roledescription') || '';
+      const hasSvgTitle = Boolean(svgEl?.querySelector('title')?.textContent?.trim());
+      if (!hasSvgTitle) {
+        const fallbackLabel = buildDiagramAriaLabel(source, roleDesc);
+        node.setAttribute('aria-label', fallbackLabel);
+        if (svgEl && !svgEl.getAttribute('aria-label') && !svgEl.getAttribute('aria-labelledby')) {
+          svgEl.setAttribute('aria-label', fallbackLabel);
+          svgEl.setAttribute('role', 'img');
+        }
+      } else {
+        node.setAttribute('aria-label', buildDiagramAriaLabel(source, roleDesc));
+      }
     } catch (err) {
       // Mermaid may inject an orphan error node on failure; remove it cleanly.
       const stray = document.getElementById(`d${id}`);
